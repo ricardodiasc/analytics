@@ -88,4 +88,26 @@ class IngestionServiceTest {
         verify(kafkaTemplate).send(eq("clean-events"), eq(event));
         verify(acknowledgment).acknowledge();
     }
+
+    @Test
+    void shouldSendToDLTOnValidationFailure() {
+        UserActionEvent validEvent = new UserActionEvent("5", "user5", "click", Instant.now());
+        UserActionEvent invalidEvent = new UserActionEvent("6", "user6", "INVALID", Instant.now());
+        
+        when(deduplicationService.isDuplicate(anyString())).thenReturn(false);
+
+        ingestionService.consumeBatch(List.of(validEvent, invalidEvent), acknowledgment);
+
+        // Valid event goes to clean-events
+        verify(kafkaTemplate).send(eq("clean-events"), eq(validEvent));
+        
+        // Invalid event goes to dead-letter-events
+        verify(kafkaTemplate).send(eq("dead-letter-events"), eq(invalidEvent));
+        
+        // Invalid event should NOT go to clean-events
+        verify(kafkaTemplate, never()).send(eq("clean-events"), eq(invalidEvent));
+
+        // Batch is acknowledged
+        verify(acknowledgment).acknowledge();
+    }
 }

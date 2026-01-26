@@ -3,8 +3,6 @@ package dev.ricardodias.analytics.service;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -53,10 +51,25 @@ public class IngestionService {
             }
 
             // 3. Produce: Valid events go to clean-events topic
-            kafkaTemplate.send("clean-events", event);
+            try {
+                // Simulate potential validation logic here that could fail
+                validateEvent(event);
+                kafkaTemplate.send("clean-events", event);
+            } catch (Exception e) {
+                System.err.println("Failed to process event " + event.eventId() + ": " + e.getMessage());
+                // Send to Dead Letter Topic (DLT)
+                kafkaTemplate.send("dead-letter-events", event);
+            }
         }
 
         // 4. Manual Acknowledgment
         acknowledgment.acknowledge();
+    }
+
+    private void validateEvent(UserActionEvent event) {
+        // Placeholder for complex validation logic
+        if ("INVALID".equals(event.action())) {
+            throw new IllegalArgumentException("Invalid action type");
+        }
     }
 }
